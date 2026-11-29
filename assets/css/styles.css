@@ -63,7 +63,7 @@ button { font: inherit; }
 .bienvenida { margin-top: 10vh; background: var(--crema); color: var(--tinta); border-radius: 18px; padding: 30px 22px 24px; position: relative; overflow: hidden; box-shadow: var(--sombra); border-top: 10px solid var(--rojo); }
 .bienvenida::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: repeating-linear-gradient(45deg, var(--rojo) 0 10px, #fff 10px 20px); }
 .bienvenida h1 { font-size: 2.1rem; margin: 4px 0 16px; color: var(--verde); }
-.bienvenida h1::after { content: " ❄"; color: var(--azul); }
+.bienvenida h1::after { content: " â„"; color: var(--azul); }
 .logo-sub { font-family: var(--mono); font-size: .72rem; color: var(--suave); letter-spacing: .25em; text-transform: uppercase; margin: 0; }
 .sello { display: inline-block; font-family: var(--mono); font-weight: 800; letter-spacing: .15em; color: var(--rojo); border: 3px solid var(--rojo); padding: 3px 10px; transform: rotate(-5deg); border-radius: 6px; margin-bottom: 10px; font-size: .85rem; }
 .sello-ok { color: var(--verde); border-color: var(--verde); }
@@ -93,10 +93,10 @@ button { font: inherit; }
 .casilla-estado { font-size: .66rem; font-family: var(--mono); line-height: 1.25; position: relative; opacity: .9; }
 .casilla.abierto { animation: latido 1.8s ease-in-out infinite; box-shadow: 0 0 0 3px var(--oro), 0 0 18px rgba(233,185,73,.7); }
 @keyframes latido { 50% { transform: scale(1.04); } }
-.casilla.hecho::after { content: "✓"; position: absolute; top: 5px; right: 8px; font-weight: 800; color: var(--oro); font-size: 1rem; }
+.casilla.hecho::after { content: "âœ“"; position: absolute; top: 5px; right: 8px; font-weight: 800; color: var(--oro); font-size: 1rem; }
 .casilla.sellado, .casilla.cadena { filter: saturate(.35) brightness(.75); cursor: not-allowed; }
 .casilla.final { grid-column: 1 / -1; min-height: 84px; --c: var(--rojo); background: linear-gradient(135deg, var(--rojo), var(--rojo-osc)); }
-.casilla.final .casilla-num::before { content: "🎁 "; }
+.casilla.final .casilla-num::before { content: "ðŸŽ "; }
 
 /* Paneles de papel */
 .expediente, .objeto, .registro-entrada { background: var(--crema); color: var(--tinta); border-radius: 18px; padding: 20px 18px; box-shadow: var(--sombra); position: relative; }
@@ -185,7 +185,7 @@ button { font: inherit; }
 .registro-datos dd { margin: 0; color: var(--verde); font-weight: 700; }
 .contenido > div > .nota, .contenido > div > p.nota { color: var(--azul); }
 
-/* Revelación */
+/* RevelaciÃ³n */
 .revelacion { text-align: center; border-top-color: var(--rojo); background: linear-gradient(180deg, #fff8e8, var(--crema)); }
 .mensaje-final { font-size: 1.35rem; line-height: 1.55; margin: 18px 0; padding: 22px 18px; border-radius: 16px; background: var(--rojo); color: #fff; box-shadow: 0 6px 0 var(--rojo-osc); font-weight: 600; }
 .cierre { color: var(--verde); font-weight: 600; }
