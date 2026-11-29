@@ -191,3 +191,27 @@ button { font: inherit; }
 .cierre { color: var(--verde); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { *, body::before, body::after { animation: none !important; transition: none !important; } }
+
+
+
+/* Registro de campo: calendario */
+.reg-resumen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.reg-resumen div { background: var(--crema); color: var(--verde); border-radius: 14px; padding: 12px; text-align: center; box-shadow: var(--sombra); }
+.reg-resumen b { display: block; font-family: var(--mono); font-size: 1.6rem; color: var(--rojo); }
+.reg-resumen span { font-size: .8rem; color: var(--suave); }
+.calendarios { display: grid; gap: 12px; }
+.cal-mes { background: var(--crema); color: var(--tinta); border-radius: 18px; padding: 14px; box-shadow: var(--sombra); border-top: 8px solid var(--rojo); }
+.cal-mes h3 { color: var(--verde); text-transform: capitalize; text-align: center; margin: 0 0 10px; }
+.cal-rejilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-cab { font-family: var(--mono); font-size: .72rem; color: var(--suave); font-weight: 700; }
+.cal-dia { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; font-family: var(--mono); font-size: .9rem; color: #b3a896; position: relative; }
+button.cal-dia { border: 0; background: #fff; color: var(--verde); font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 var(--linea); font: inherit; font-family: var(--mono); font-weight: 800; }
+button.cal-dia:hover { background: #fff3c4; }
+button.cal-dia.activo { background: var(--verde); color: #fff; }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--rojo); margin-top: 2px; box-shadow: 0 0 6px rgba(200,50,58,.6); }
+.cal-dia.activo .punto { background: var(--oro); }
+.reg-detalle { margin: 14px 0; }
+.reg-todos { color: var(--oro); margin: 22px 0 10px; }
+.registro-nota { font-style: italic; color: var(--suave); }
+.registro-entrada.clasificada { text-align: center; padding: 22px 16px; background: repeating-linear-gradient(45deg, var(--crema) 0 14px, #f3e9d3 14px 28px); }
+.registro-entrada.clasificada .clasificado { font-size: 1.05rem; }
