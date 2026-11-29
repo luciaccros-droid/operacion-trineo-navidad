@@ -74,7 +74,7 @@ function marco(contenido, pestana) {
   const b = barraPrueba();
   if (b) app.append(b);
   const nav = el('nav', { class: 'nav', 'aria-label': 'Secciones' });
-  [['expedientes', 'Expedientes', panel], ['objetos', 'Objetos', objetos], ['claves', 'Claves', claves], ['registro', 'Registro de campo', registro]]
+  [['expedientes', 'Expedientes', panel], ['objetos', 'Objetos', objetos], ['claves', 'Claves', claves], ['registro', 'Registro de campo', () => registro()]]
     .forEach(([id, txt, fn]) => nav.append(el('button', { type: 'button', class: 'nav-btn' + (pestana === id ? ' activo' : ''), 'aria-current': pestana === id ? 'page' : 'false', onclick: () => fn() }, txt)));
   app.append(el('div', { class: 'guirnalda', 'aria-hidden': 'true' }),
     el('header', { class: 'cabecera' },
@@ -211,7 +211,7 @@ function vistaFinal(f) {
     el('h2', {}, 'ARCHIVO FINAL'),
     el('blockquote', { class: 'mensaje-final' }, f.mensaje),
     el('p', { class: 'cierre' }, f.cierre),
-    el('button', { type: 'button', class: 'btn btn-grande', onclick: registro }, 'Abrir el registro de campo'));
+    el('button', { type: 'button', class: 'btn btn-grande', onclick: () => registro() }, 'Abrir el registro de campo'));
 }
 
 function archivoFinal() {
@@ -264,29 +264,78 @@ function claves() {
 }
 
 /* ---------- Registro de campo ---------- */
-async function registro() {
-  const titulo = P.final ? P.final.registroTitulo : (P.regTitulo || 'REGISTRO DE CAMPO — OPERATIVO DESCONOCIDO');
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fechaLarga = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+function tarjetaRegistro(e, d) {
+  const t = el('section', { class: 'registro-entrada', id: 'reg-' + e.fecha }, el('p', { class: 'exp-id' }, fechaLarga(e.fecha).toUpperCase()));
+  if (d.foto) t.append(el('img', { src: d.foto, alt: 'Fotografía del ' + fechaLarga(e.fecha), class: 'registro-foto' }));
+  const dl = el('dl', { class: 'registro-datos' });
+  for (const [k, v] of d.filas || []) if (v) dl.append(el('dt', {}, k), el('dd', {}, v));
+  t.append(dl);
+  if (d.nota) t.append(el('p', { class: 'registro-nota' }, d.nota));
+  return t;
+}
+
+function calendario(entradas, alElegir) {
+  const dias = new Set(entradas.map((e) => e.fecha));
+  const fechas = [...dias].sort();
+  const caja = el('div', { class: 'calendarios' });
+  let [a, m] = fechas[0].split('-').map(Number);
+  const [af, mf] = fechas[fechas.length - 1].split('-').map(Number);
+  while (a < af || (a === af && m <= mf)) {
+    const mes = el('div', { class: 'cal-mes' }, el('h3', {}, `${MESES[m - 1]} ${a}`));
+    const rejilla = el('div', { class: 'cal-rejilla' });
+    for (const l of ['L', 'M', 'X', 'J', 'V', 'S', 'D']) rejilla.append(el('span', { class: 'cal-cab' }, l));
+    const primero = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
+    const total = new Date(Date.UTC(a, m, 0)).getUTCDate();
+    for (let k = 0; k < primero; k++) rejilla.append(el('span'));
+    for (let d = 1; d <= total; d++) {
+      const f = `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (dias.has(f)) rejilla.append(el('button', { type: 'button', class: 'cal-dia con-registro', 'aria-label': 'Ver entrenamiento del ' + fechaLarga(f), onclick: (ev) => alElegir(f, ev.currentTarget) }, String(d), el('i', { class: 'punto' })));
+      else rejilla.append(el('span', { class: 'cal-dia' }, String(d)));
+    }
+    mes.append(rejilla);
+    caja.append(mes);
+    m++; if (m > 12) { m = 1; a++; }
+  }
+  return caja;
+}
+
+async function registro(vistaPrivada) {
+  const abierto = Boolean(P.final) || Boolean(vistaPrivada);
+  const clave = vistaPrivada || P.maestra;
+  const titulo = P.final ? P.final.registroTitulo : (vistaPrivada ? 'REGISTRO DE CAMPO · VISTA PRIVADA' : (P.regTitulo || 'REGISTRO DE CAMPO — OPERATIVO DESCONOCIDO'));
   const zona = el('div', {}, el('h2', {}, titulo));
   marco(zona, 'registro');
   let R = { entradas: [] };
   try { const r = await fetch('data/registro.json', { cache: 'no-store' }); if (r.ok) R = await r.json(); } catch { /* sin registro */ }
-  const entradas = [...R.entradas].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const entradas = [...R.entradas].sort((x, y) => x.fecha.localeCompare(y.fecha));
   if (!entradas.length) { zona.append(el('p', { class: 'nota' }, 'Sin registros archivados por ahora.')); return; }
-  if (!P.final) zona.append(el('p', { class: 'nota' }, 'Nuevo registro archivado. La preparación continúa. Conserva las fechas: quizá este documento tenga más importancia de la que parece.'));
-  for (const e of entradas) {
-    const fecha = new Date(e.fecha + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-    const tarjeta = el('section', { class: 'registro-entrada' }, el('p', { class: 'exp-id' }, 'REGISTRO · ' + fecha));
-    zona.append(tarjeta);
-    if (!P.final) { tarjeta.append(el('p', { class: 'clasificado' }, 'CLASIFICADO')); continue; }
-    try {
-      const d = await descifrar(e.d, P.maestra);
-      if (d.foto) tarjeta.append(el('img', { src: d.foto, alt: 'Fotografía del registro del ' + fecha, class: 'registro-foto' }));
-      const dl = el('dl', { class: 'registro-datos' });
-      for (const [k, v] of d.filas || []) if (v) dl.append(el('dt', {}, k), el('dd', {}, v));
-      tarjeta.append(dl);
-      if (d.nota) tarjeta.append(el('p', {}, d.nota));
-    } catch { tarjeta.append(el('p', { class: 'nota' }, 'No se ha podido abrir este registro.')); }
+
+  if (!abierto) {
+    zona.append(el('p', { class: 'nota' }, 'Nuevos archivos recibidos. La preparación continúa. Quizá estos documentos tengan más importancia de la que parece.'));
+    entradas.forEach((e, i) => zona.append(el('section', { class: 'registro-entrada clasificada' },
+      el('p', { class: 'exp-id' }, `ARCHIVO CLASIFICADO ${i + 1}`),
+      el('p', { class: 'clasificado' }, 'CONTENIDO CLASIFICADO'))));
+    return;
   }
+
+  const datos = [];
+  for (const e of entradas) { try { datos.push([e, await descifrar(e.d, clave)]); } catch { /* entrada ilegible */ } }
+  const km = datos.reduce((s, [, d]) => s + (parseFloat(String(Object.fromEntries(d.filas || []).Distancia || '').replace(',', '.')) || 0), 0);
+  zona.append(el('div', { class: 'reg-resumen' },
+    el('div', {}, el('b', {}, String(datos.length)), el('span', {}, 'entrenamientos')),
+    el('div', {}, el('b', {}, km.toFixed(2).replace('.', ',')), el('span', {}, 'km recorridos'))));
+  const detalle = el('div', { class: 'reg-detalle', 'aria-live': 'polite' }, el('p', { class: 'nota' }, 'Toca un día con punto para ver ese entrenamiento.'));
+  zona.append(calendario(entradas, (f, boton) => {
+    zona.querySelectorAll('.cal-dia.activo').forEach((b) => b.classList.remove('activo'));
+    boton.classList.add('activo');
+    const par = datos.find(([e]) => e.fecha === f);
+    detalle.replaceChildren(par ? tarjetaRegistro(...par) : el('p', { class: 'nota' }, 'No se ha podido abrir este registro.'));
+    detalle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }), detalle, el('h3', { class: 'reg-todos' }, 'Todos los entrenamientos'));
+  for (const [e, d] of [...datos].reverse()) zona.append(tarjetaRegistro(e, d));
 }
 
 /* ---------- Arranque ---------- */
@@ -296,6 +345,15 @@ async function registro() {
   } catch {
     app.replaceChildren(el('p', { class: 'error' }, 'No se ha podido cargar el archivo. Comprueba la conexión.'));
     return;
+  }
+  const ver = params.get('ver');
+  if (ver) {
+    try {
+      const R = await (await fetch('data/registro.json', { cache: 'no-store' })).json();
+      await descifrar(R.v, normalizar(ver));
+      registro(normalizar(ver));
+      return;
+    } catch { /* clave incorrecta: seguimos normal */ }
   }
   if (P.visto) panel(); else bienvenida();
 })();
