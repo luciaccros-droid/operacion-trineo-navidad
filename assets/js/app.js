@@ -13,6 +13,7 @@ function cargar() {
 let P = cargar();
 const guardar = () => { try { localStorage.setItem(CLAVE_LS, JSON.stringify(P)); } catch { /* sin almacenamiento */ } };
 
+const cache = {};
 function reiniciar() {
   try { localStorage.removeItem(CLAVE_LS); } catch { /* sin almacenamiento */ }
   P = vacio();
@@ -37,7 +38,6 @@ const numHechos = () => Object.keys(P.hechos).filter((n) => Number(n) <= 23).len
 const diaTexto = (n) => Number(fechaDia(n).slice(8)) + ' dic';
 
 /* ---------- Contenido ---------- */
-const cache = {};
 async function cuerpo(n) {
   if (cache[n]) return cache[n];
   const d = D.dias[n - 1];
@@ -71,6 +71,7 @@ function barraPrueba() {
 
 function marco(contenido, pestana) {
   app.replaceChildren();
+  app.classList.toggle('ancho', pestana === 'registro');
   const b = barraPrueba();
   if (b) app.append(b);
   const nav = el('nav', { class: 'nav', 'aria-label': 'Secciones' });
@@ -308,8 +309,9 @@ async function registro(vistaPrivada) {
   const titulo = P.final ? P.final.registroTitulo : (vistaPrivada ? 'REGISTRO DE CAMPO · VISTA PRIVADA' : (P.regTitulo || 'REGISTRO DE CAMPO — OPERATIVO DESCONOCIDO'));
   const zona = el('div', {}, el('h2', {}, titulo));
   marco(zona, 'registro');
-  let R = { entradas: [] };
-  try { const r = await fetch('data/registro.json', { cache: 'no-store' }); if (r.ok) R = await r.json(); } catch { /* sin registro */ }
+  let R = { entradas: [] }, sinConexion = false;
+  try { const r = await fetch('data/registro.json', { cache: 'no-store' }); if (r.ok) R = await r.json(); else sinConexion = true; } catch { sinConexion = true; }
+  if (sinConexion) { zona.append(el('p', { class: 'error' }, 'No se ha podido cargar el registro. Comprueba la conexión a internet y vuelve a intentarlo.')); return; }
   const entradas = [...R.entradas].sort((x, y) => x.fecha.localeCompare(y.fecha));
   if (!entradas.length) { zona.append(el('p', { class: 'nota' }, 'Sin registros archivados por ahora.')); return; }
 
@@ -323,19 +325,45 @@ async function registro(vistaPrivada) {
 
   const datos = [];
   for (const e of entradas) { try { datos.push([e, await descifrar(e.d, clave)]); } catch { /* entrada ilegible */ } }
-  const km = datos.reduce((s, [, d]) => s + (parseFloat(String(Object.fromEntries(d.filas || []).Distancia || '').replace(',', '.')) || 0), 0);
-  zona.append(el('div', { class: 'reg-resumen' },
-    el('div', {}, el('b', {}, String(datos.length)), el('span', {}, 'entrenamientos')),
-    el('div', {}, el('b', {}, km.toFixed(2).replace('.', ',')), el('span', {}, 'km recorridos'))));
+  const fila = (d, k) => Object.fromEntries(d.filas || [])[k] || '';
+  const kmDe = (d) => parseFloat(String(fila(d, 'Distancia')).replace(',', '.')) || 0;
+  const segDe = (d) => { const p = String(fila(d, 'Tiempo')).split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : 0; };
+  const hms = (x) => { x = Math.round(x); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), s2 = x % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
+  const resumen = (lista) => { const km = lista.reduce((a, [, d]) => a + kmDe(d), 0); const t = lista.reduce((a, [, d]) => a + segDe(d), 0); return { n: lista.length, km, t, ritmo: km ? hms(t / km) : '—' }; };
+  const ir = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const total = resumen(datos);
+  const principal = el('div', { class: 'reg-principal' });
+  principal.append(el('div', { class: 'reg-resumen', id: 'reg-inicio' },
+    el('div', {}, el('b', {}, String(total.n)), el('span', {}, 'entrenamientos')),
+    el('div', {}, el('b', {}, total.km.toFixed(2).replace('.', ',')), el('span', {}, 'km recorridos'))));
   const detalle = el('div', { class: 'reg-detalle', 'aria-live': 'polite' }, el('p', { class: 'nota' }, 'Toca un día con punto para ver ese entrenamiento.'));
-  zona.append(calendario(entradas, (f, boton) => {
+  principal.append(calendario(entradas, (f, boton) => {
     zona.querySelectorAll('.cal-dia.activo').forEach((b) => b.classList.remove('activo'));
     boton.classList.add('activo');
     const par = datos.find(([e]) => e.fecha === f);
     detalle.replaceChildren(par ? tarjetaRegistro(...par) : el('p', { class: 'nota' }, 'No se ha podido abrir este registro.'));
     detalle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }), detalle, el('h3', { class: 'reg-todos' }, 'Todos los entrenamientos'));
-  for (const [e, d] of [...datos].reverse()) zona.append(tarjetaRegistro(e, d));
+  }), detalle);
+
+  const meses = new Map();
+  for (const par of datos) { const k = par[0].fecha.slice(0, 7); if (!meses.has(k)) meses.set(k, []); meses.get(k).push(par); }
+  const indice = el('nav', { class: 'reg-indice', 'aria-label': 'Índice del registro' }, el('p', { class: 'reg-indice-tit' }, 'ÍNDICE'));
+  for (const [k, lista] of meses) {
+    const nombre = MESES[Number(k.slice(5)) - 1];
+    const r = resumen(lista);
+    indice.append(el('button', { type: 'button', class: 'reg-indice-mes', onclick: () => ir('res-' + k) }, 'Resumen ' + nombre));
+    for (const [e] of lista) indice.append(el('button', { type: 'button', class: 'reg-indice-dia', onclick: () => ir('reg-' + e.fecha) }, 'Día ' + Number(e.fecha.slice(8))));
+    principal.append(el('section', { class: 'reg-mes', id: 'res-' + k },
+      el('h3', {}, `Resumen de ${nombre}`),
+      el('div', { class: 'reg-mes-datos' },
+        el('div', {}, el('b', {}, String(r.n)), el('span', {}, 'entrenos')),
+        el('div', {}, el('b', {}, r.km.toFixed(2).replace('.', ',')), el('span', {}, 'km')),
+        el('div', {}, el('b', {}, hms(r.t)), el('span', {}, 'tiempo total')),
+        el('div', {}, el('b', {}, r.ritmo), el('span', {}, 'ritmo medio/km')))));
+    for (const par of lista) principal.append(tarjetaRegistro(...par));
+  }
+  zona.append(el('div', { class: 'reg-layout' }, indice, principal));
 }
 
 /* ---------- Arranque ---------- */
